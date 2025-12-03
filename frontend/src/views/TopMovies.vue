@@ -1,47 +1,62 @@
 <script setup>
-import { ref, onMounted } from "vue";
+import { ref, onMounted, watch } from "vue";
+import { useRoute } from "vue-router";
 import { getTopMovies } from "@/api/api";
 
 const topMovies = ref([]);
 const isLoading = ref(true);
 const error = ref(null);
+const route = useRoute();
 
-const getImageUrl = (path) => {
-  return path ? `http://localhost:3000${path}` : '';
-};
-
-const getStarRating = (rating) => {
-  const validRating = typeof rating === 'number' && rating >= 0 ? rating : 0;
-  const fullStars = Math.floor(validRating);
-  const hasHalfStar = validRating % 1 >= 0.5;
-  const emptyStars = 5 - fullStars - (hasHalfStar ? 1 : 0);
-
-  return (
-    '★'.repeat(fullStars) +
-    (hasHalfStar ? '½' : '') +
-    '☆'.repeat(Math.max(0, emptyStars))
-  );
-};
-
-// Ladda filmer
-onMounted(async () => {
+const fetchMovies = async () => {
   try {
+    isLoading.value = true;
     const res = await getTopMovies();
     topMovies.value = res.data;
   } catch (err) {
-    error.value = err?.response?.data?.error || err.message || 'Kunde inte hämta topplistan';
+    error.value =
+      err?.response?.data?.error ||
+      err.message ||
+      "Kunde inte hämta topplistan";
   } finally {
     isLoading.value = false;
   }
-});
-</script>
+};
 
+// Kör vid första laddning
+onMounted(fetchMovies);
+
+// Kör när du byter sida (fixar att listan "försvinner")
+watch(() => route.fullPath, fetchMovies);
+
+const getImageUrl = (path) =>
+  path ? `http://localhost:3000${path}` : "";
+
+const getStarRating = (rating) => {
+  const validRating = typeof rating === "number" ? rating : 0;
+  const full = Math.floor(validRating);
+  const half = validRating % 1 >= 0.5;
+  return (
+    "★".repeat(full) +
+    (half ? "½" : "") +
+    "☆".repeat(5 - full - (half ? 1 : 0))
+  );
+};
+</script>
 
 <template>
   <div class="page-container">
     <h1>Top Movies</h1>
-    <div class="movie-grid">
-      <div class="movie-card" v-for="movie in topMovies" :key="movie.movieId">
+
+    <div v-if="isLoading">⏳ Laddar filmer...</div>
+    <div v-if="error" class="error">{{ error }}</div>
+
+    <div class="movie-grid" v-if="topMovies.length">
+      <div
+        class="movie-card"
+        v-for="movie in topMovies"
+        :key="movie.movieId"
+      >
         <router-link :to="`/movie/${movie.movieId}`">
           <div class="image-wrapper">
             <img
@@ -50,22 +65,39 @@ onMounted(async () => {
               alt="Movie image"
               class="movie-image"
             />
+
+            <!-- FIX: använder movie.rating istället för sqlRating -->
             <div class="rating-badge">
-              <span class="stars" v-text="getStarRating(movie.sqlRating)"></span>
-              <span class="number">({{ movie.sqlRating.toFixed(1) }})</span>
+              <span class="stars">{{ getStarRating(movie.rating) }}</span>
+              <span class="number">({{ movie.rating.toFixed(1) }})</span>
             </div>
           </div>
+
           <h3>{{ movie.title }} ({{ movie.releaseYear }})</h3>
-          <p><strong>Genres:</strong> {{ movie.genres.join(', ') }}</p>
-          <p><strong>Director:</strong> 
-            {{ movie.directorName }} 
-            <span v-if="movie.directorBirthYear">({{ movie.directorBirthYear }})</span>
+
+          <p><strong>Genres:</strong> {{ movie.genres.join(", ") }}</p>
+
+          <p>
+            <strong>Director:</strong>
+            {{ movie.directorName }}
+            <span v-if="movie.directorBirthYear">
+              ({{ movie.directorBirthYear }})
+            </span>
           </p>
+
           <p><strong>Actors:</strong>
             <span v-if="movie.actors.length">
-              <span v-for="(actor, index) in movie.actors" :key="index">
+              <span
+                v-for="(actor, index) in movie.actors"
+                :key="index"
+              >
                 {{ actor }}
-                <span v-if="movie.actorsBirthYear && movie.actorsBirthYear[index]">
+                <span
+                  v-if="
+                    movie.actorsBirthYear &&
+                    movie.actorsBirthYear[index]
+                  "
+                >
                   ({{ movie.actorsBirthYear[index] }})
                 </span>
                 <span v-if="index < movie.actors.length - 1">, </span>
@@ -73,6 +105,7 @@ onMounted(async () => {
             </span>
             <span v-else>N/A</span>
           </p>
+
           <p><strong>Description:</strong> {{ movie.description }}</p>
         </router-link>
       </div>
@@ -114,7 +147,6 @@ h1 {
   text-align: left;
   padding: 16px;
   transition: transform 0.3s ease;
-  text-decoration: none;
 }
 
 a {
@@ -139,7 +171,6 @@ a {
   display: flex;
   align-items: center;
   gap: 4px;
-  z-index: 1;
 }
 
 .stars {
@@ -154,7 +185,6 @@ a {
 
 .movie-image {
   width: 100%;
-  height: auto;
   object-fit: cover;
   margin-bottom: 12px;
   border-radius: 8px 8px 0 0;
@@ -176,38 +206,5 @@ p {
   margin: 4px 0;
   color: #555;
   font-size: 14px;
-}
-
-@media (max-width: 599px) {
-  .page-container {
-    padding: 0 16px;
-  }
-
-  .movie-grid {
-    grid-template-columns: 1fr;
-    gap: 16px;
-  }
-
-  h1, h3 {
-    text-align: center;
-  }
-}
-
-@media (min-width: 600px) and (max-width: 899px) {
-  .movie-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (min-width: 900px) and (max-width: 1199px) {
-  .movie-grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
-}
-
-@media (min-width: 1200px) {
-  .movie-grid {
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  }
 }
 </style>

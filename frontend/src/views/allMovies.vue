@@ -6,175 +6,153 @@ const movies = ref([]);
 const isLoading = ref(true);
 const error = ref(null);
 
-// Funktion för att normalisera array eller string
+// Normalisera arrays
 const normalizeArray = (input) => {
   if (Array.isArray(input)) return input;
   if (typeof input === "string") return input.split(",").map((v) => v.trim());
   return [];
 };
 
-// Sökväg till bild
-const getImageUrl = (path) => {
-  return path ? `http://localhost:3000${path}` : "";
-};
+const getImageUrl = (path) =>
+  path ? `http://localhost:3000${path}` : "";
 
-// Hämta alla filmer
-const fetchMovies = async () => {
-  isLoading.value = true;
+onMounted(async () => {
   try {
-    const response = await getAllMovies();
-    movies.value = response.data.map((movie) => ({
+    const res = await getAllMovies();
+    movies.value = res.data.map((movie) => ({
       ...movie,
       genres: normalizeArray(movie.genres),
       actors: normalizeArray(movie.actors),
-      actorsBirthYear: normalizeArray(movie.actorsBirthYear)
+      actorsBirthYear: normalizeArray(movie.actorsBirthYear),
     }));
   } catch (err) {
-    error.value = err?.response?.data?.error || err.message || "Något gick fel vid hämtning av filmer";
+    error.value = err?.response?.data?.error || err.message;
   } finally {
     isLoading.value = false;
   }
-};
-
-onMounted(fetchMovies);
+});
 </script>
 
-
 <template>
-    <div class="movies-container">
-        <h1>All Movies</h1>
+  <div class="page-container">
+    <h1>All Movies</h1>
 
-        <div v-if="isLoading" class="loading">Loading movies...</div>
-        <div v-if="error" class="error">Error: {{ error }}</div>
+    <div v-if="isLoading">⏳ Loading movies...</div>
+    <div v-if="error" class="error">{{ error }}</div>
 
-        <ul v-if="!isLoading && movies.length" class="movie-list">
-            <li v-for="movie in movies" :key="movie.movieId" class="movie-card">
-                <RouterLink :to="{ path: `/movie/${movie.movieId}` }">
-                    <img
-                        v-if="movie.imageUrl"
-                        :src="getImageUrl(movie.imageUrl)"
-                        :alt="movie.title"
-                        class="movie-poster"
-                    />
-                    <div class="movie-info">
-                        <ul>
-                            <li>
-                                <h2>
-                                    {{ movie.title }} <br>
-                                    <em>{{ movie.releaseYear }}</em>
-                                </h2>
-                            </li>
-                            <li>Director: {{ movie.directorName }}</li>
-                            <span v-if="movie.directorBirthYear"
-                                >({{ movie.directorBirthYear }})</span
-                            >
-                            <li>
-                                Genres: {{ movie.genres.join(", ") || "N/A" }}
-                            </li>
-                            <li>
-                                Actors:
-                                <span
-                                    v-if="movie.actors && movie.actors.length"
-                                >
-                                    <span
-                                        v-for="(actor, index) in movie.actors"
-                                        :key="index"
-                                    >
-                                        {{ actor }} ({{
-                                            movie.actorsBirthYear?.[index] ||
-                                            "okänt"
-                                        }})<span
-                                            v-if="
-                                                index < movie.actors.length - 1
-                                            "
-                                            >,
-                                        </span>
-                                    </span>
-                                </span>
-                                <span v-else>N/A</span>
-                            </li>
-                        </ul>
-                    </div>
-                </RouterLink>
-            </li>
-        </ul>
+    <div class="movie-grid" v-if="movies.length">
+      <div class="movie-card" v-for="movie in movies" :key="movie.movieId">
+        <RouterLink :to="`/movie/${movie.movieId}`">
+          <div class="image-wrapper">
+            <img
+              v-if="movie.imageUrl"
+              :src="getImageUrl(movie.imageUrl)"
+              :alt="movie.title"
+              class="movie-image"
+            />
+          </div>
 
-        <div v-else-if="!isLoading">No movies available.</div>
+          <h3>{{ movie.title }} ({{ movie.releaseYear }})</h3>
+
+          <p><strong>Genres:</strong> {{ movie.genres.join(", ") }}</p>
+
+          <p>
+            <strong>Director:</strong>
+            {{ movie.directorName }}
+            <span v-if="movie.directorBirthYear">
+              ({{ movie.directorBirthYear }})
+            </span>
+          </p>
+
+          <p><strong>Actors:</strong>
+            <span v-if="movie.actors.length">
+              <span 
+                v-for="(actor, index) in movie.actors" 
+                :key="index"
+              >
+                {{ actor }}
+                <span v-if="movie.actorsBirthYear[index]">
+                  ({{ movie.actorsBirthYear[index] }})
+                </span>
+                <span v-if="index < movie.actors.length - 1">, </span>
+              </span>
+            </span>
+            <span v-else>N/A</span>
+          </p>
+
+          <p><strong>Description:</strong> {{ movie.description }}</p>
+        </RouterLink>
+      </div>
     </div>
+  </div>
 </template>
 
 <style scoped>
+/* IDENTISK STIL SOM TOP MOVIES */
+
+.page-container {
+  max-width: 100%;
+  margin: 100px auto 40px;
+  padding: 0 40px;
+  display: flex;
+  flex-direction: column;
+}
+
 h1 {
-    color: #f9f9f9;
-    font-size: xx-large;
-    font-family: "Cal Sans", sans-serif;
+  color: #ffffff;
+  margin-bottom: 30px;
 }
 
-ul {
-    list-style: none;
-}
-
-a {
-    text-decoration: none;
-    color: #555;
-    width: 100%;
-    padding: 12px;
-}
-.movies-container {
-    width: 100%;
-    margin: 0 auto;
-    padding: 20px;
-    font-family: "Work Sans", sans-serif;
-}
-
-.loading,
-.error {
-    font-size: 1.2rem;
-    margin: 20px 0;
-    color: #555;
-}
-
-.error {
-    color: red;
-}
-
-.movie-list {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    list-style: none;
+.movie-grid {
+  width: 100%;
+  max-width: 1400px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  justify-content: center;
+  gap: 24px;
+  margin-top: 20px;
 }
 
 .movie-card {
-    display: flex;
-    flex-direction: row;
-    width: 250px;
-    gap: 20px;
-    background-color: #f9f9f9;
-    border-radius: 8px;
-    margin: 5px;
-    margin-bottom: 20px;
-    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+  background-color: #f9f9f9;
+  border-radius: 8px;
+  padding: 16px;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+  transition: transform 0.3s ease;
+  display: flex;
+  flex-direction: column;
 }
 
-.movie-poster {
-    width: 100%;
-    height: auto;
-    border-radius: 4px;
-    object-fit: cover;
+.movie-card:hover .movie-image {
+  transform: scale(1.05);
+  filter: brightness(1.15);
 }
 
-.movie-info {
-    flex: 1;
-    font-size: small;
-    line-height: 1.6;
+.image-wrapper {
+  width: 100%;
+  position: relative;
 }
 
-h2 {
-    font-size: large;
+.movie-image {
+  width: 100%;
+  object-fit: cover;
+  border-radius: 8px 8px 0 0;
+  transition: transform 0.3s ease, filter 0.3s ease;
 }
 
-.movie-info > ul {
-    padding: 0;
+h3 {
+  margin: 10px 0 6px;
+  font-size: 18px;
+  color: #333;
+}
+
+p {
+  margin: 4px 0;
+  color: #555;
+  font-size: 14px;
+}
+
+.error {
+  color: red;
 }
 </style>
